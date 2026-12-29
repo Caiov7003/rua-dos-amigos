@@ -5,9 +5,7 @@
   // Tempos em segundos, distâncias em pixels do canvas.
   RDA.FIGHTERS = [
     {
-      id: 'diluvio', name: 'Dilúvio', image: 'amigo_1.png',
-      // área útil do PNG, x do meio dos pés (px da imagem) e para onde a foto olha
-      art: { x: 201, y: 0, w: 647, h: 1430, anchorX: 524, facing: 1 },
+      id: 'diluvio', name: 'Dilúvio',
       color: '#2f7fd1', dark: '#0d1b2e', glow: '#7cc6ff',
       taunt: 'tlgd, boy, tu é doido',
       maxHp: 120, speed: 230,
@@ -19,8 +17,7 @@
       special: { name: 'Enxurrada', cost: 50, dmg: 28, speed: 520, range: 620, w: 70, h: 90, knock: 420, stun: 0.5 }
     },
     {
-      id: 'cight', name: 'Cight', image: 'amigo_2.png',
-      art: { x: 153, y: 22, w: 802, h: 1408, anchorX: 554, facing: -1 },
+      id: 'cight', name: 'Cight',
       color: '#35c95a', dark: '#0d2415', glow: '#b6ff6a',
       taunt: 'Ae dento',
       maxHp: 100, speed: 265,
@@ -34,14 +31,12 @@
   ];
 
   // O jogo não espera o carregamento; se falhar, fica o boneco desenhado por código.
+  RDA.sheet = null;
   RDA.loadSprites = function () {
-    for (const def of RDA.FIGHTERS) {
-      def.sprite = null;
-      const img = new Image();
-      img.onload = () => { def.sprite = img; };
-      img.onerror = () => console.warn('Não carregou: ' + img.src);
-      img.src = 'assets/fighters/' + def.image;
-    }
+    const img = new Image();
+    img.onload = () => { RDA.sheet = img; };
+    img.onerror = () => console.warn('Não carregou: ' + img.src);
+    img.src = 'assets/fighters/sprites.png';
   };
 
   function limb(g, x1, y1, x2, y2, width, color) {
@@ -91,44 +86,44 @@
     circle(g, front[0], front[1], 11, look.glove);
   }
 
-  const SPRITE_HEIGHT = 156;
+  const SPRITE_SCALE = 1.25; // os desenhos têm ~118 px de altura
 
-  // Desenha a foto com os pés em (0, 0), já no sistema virado para a direita.
-  function drawSprite(g, def, pose, t, actor) {
-    const art = def.art;
-    const k = SPRITE_HEIGHT / art.h;
-    const push = pose === 'light' ? 14 : pose === 'heavy' ? 24 : pose === 'hurt' ? -12 : 0;
-    const bob = pose === 'walk' ? Math.abs(Math.sin(t * 12)) * 5 : 0;
-
-    g.save();
-    g.translate(push, -bob);
-    g.scale(art.facing, 1); // espelha fotos que olham para a esquerda
-    g.imageSmoothingQuality = 'high';
-    g.shadowColor = def.glow; // contorno para a roupa escura não sumir no cenário
-    g.shadowBlur = 10;
-    g.drawImage(def.sprite, art.x, art.y, art.w, art.h,
-      (art.x - art.anchorX) * k, -SPRITE_HEIGHT, art.w * k, SPRITE_HEIGHT);
-    g.restore();
-
-    // a foto não muda de pose, então golpe e defesa ganham um efeito
-    if (pose === 'light' || pose === 'heavy') circle(g, push + 48, -100, pose === 'heavy' ? 14 : 9, def.glow);
-    if (pose === 'guard') {
-      g.strokeStyle = actor.parry > 0 ? '#fff' : def.glow;
-      g.lineWidth = actor.parry > 0 ? 7 : 5;
-      g.beginPath();
-      g.arc(0, -90, 58, -0.9, 0.9);
-      g.stroke();
+  // Escolhe o quadro a partir do estado real do ator.
+  function frameName(id, actor, pose, t) {
+    const a = actor.attack;
+    const phase = a && (a.t < a.data.startup ? 0 : a.t < a.data.startup + a.data.active ? 1 : 2);
+    const diluvio = id === 'diluvio';
+    switch (pose) {
+      case 'walk': return ['walk1', 'walk2', 'walk1', 'idle'][Math.floor(t * 8) % 4];
+      case 'light': return ['idle', 'light1', diluvio ? 'light2' : 'idle'][phase];
+      case 'heavy': return (diluvio ? ['guard1', 'heavy2', 'heavy1'] : ['heavy1', 'heavy2', 'heavy1'])[phase];
+      case 'guard':
+        if (diluvio) return Math.floor(t * 4) % 2 ? 'guard2' : 'guard1';
+        return actor.parry > 0 ? 'guard2' : 'guard1';
+      // specialTime vai de 0.35 a 0
+      case 'special': return actor.specialTime > 0.23 ? 'special1' : actor.specialTime > 0.11 ? 'special2' : 'special3';
+      case 'hurt': return Math.abs(actor.vx) > 80 ? 'hurt2' : 'hurt1'; // hurt2 = arremessado
+      default: return 'idle';
     }
   }
 
-  // Sprite PNG se houver; senão, o boneco desenhado por código.
+  // Desenha o quadro com os pés em (0, 0), já no sistema virado para a direita.
+  function drawSprite(g, def, pose, t, actor) {
+    const [x, y, w, h, anchor] = RDA.FRAMES[def.id][frameName(def.id, actor, pose, t)];
+    const k = SPRITE_SCALE;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(RDA.sheet, x, y, w, h, Math.round(-anchor * k), Math.round(-h * k),
+      Math.round(w * k), Math.round(h * k));
+  }
+
+  // Sprite da sheet, se houver; senão, o boneco desenhado por código.
   RDA.drawBody = function (g, actor, x, y, t) {
     const def = actor.def;
     const pose = actor.pose();
     g.save();
     g.translate(x, y);
     g.scale(actor.facing, 1);
-    if (def.sprite) {
+    if (RDA.sheet && RDA.FRAMES && RDA.FRAMES[def.id]) {
       drawSprite(g, def, pose, t, actor);
     } else {
       drawPuppet(g, {
