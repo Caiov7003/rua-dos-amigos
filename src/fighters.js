@@ -31,7 +31,7 @@
   ];
 
   // O jogo não espera o carregamento. O boneco de reserva só entra se algo falhar.
-  const SHEET_URL = './assets/fighters/movimentos.png?v=7';
+  const SHEET_URL = './assets/fighters/movimentos.png?v=8';
   RDA.sheet = null;
   RDA.sheetFailed = false;
 
@@ -40,10 +40,25 @@
     console.warn('[sprites] ' + reason + '. Usando o desenho geométrico de reserva.');
   }
 
+  // Recusa a sheet crua (fundo branco, JPEG renomeado), que seria desenhada como blocos.
+  // Em file:// o navegador não deixa ler os pixels; nesse caso a imagem é aceita.
+  function isProcessed(img) {
+    try {
+      const g = document.createElement('canvas').getContext('2d');
+      g.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1); // o canto tem de ser transparente
+      return g.getImageData(0, 0, 1, 1).data[3] === 0;
+    } catch (e) {
+      return true;
+    }
+  }
+
   RDA.loadSprites = function () {
     if (!RDA.FRAMES) return fail('src/frames.js não carregou');
     const img = new Image();
-    img.onload = () => { RDA.sheet = img; };
+    img.onload = () => {
+      if (isProcessed(img)) RDA.sheet = img;
+      else fail(img.src + ' não tem fundo transparente; rode tools/recortar_sprites.py');
+    };
     img.onerror = () => fail('Não foi possível carregar ' + img.src);
     img.src = SHEET_URL;
   };

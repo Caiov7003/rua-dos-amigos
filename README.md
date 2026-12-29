@@ -49,4 +49,4 @@ Ao substituir a imagem, mantenha o mesmo layout e rode `python3 tools/recortar_s
 e opencv-python): o script remove o fundo branco, salva o PNG por cima e atualiza `src/frames.js`.
 Depois aumente o `?v=` em `index.html` e em `src/fighters.js`.
 
-Se a imagem ou o `frames.js` não carregar, o jogo desenha um boneco por código e avisa no console com `[sprites]`.
+Se a imagem não carregar ou vier sem transparência, ou se o `frames.js` não carregar, o jogo desenha um boneco por código e avisa no console com `[sprites]`.
