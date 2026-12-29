@@ -31,7 +31,7 @@
   ];
 
   // O jogo não espera o carregamento. O boneco de reserva só entra se algo falhar.
-  const SHEET_URL = './assets/fighters/movimentos.png?v=5';
+  const SHEET_URL = './assets/fighters/movimentos.png?v=7';
   RDA.sheet = null;
   RDA.sheetFailed = false;
 

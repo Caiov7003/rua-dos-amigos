@@ -41,11 +41,12 @@ Os números ficam em `src/fighters.js`.
 
 ## Imagens
 
-- `assets/fighters/movimentos.jpg`: sheet original com os dois lutadores (fundo branco, sem grade nem rótulos).
-- `assets/fighters/movimentos.png`: quadros recortados com transparência; é o arquivo que o jogo carrega.
-- `src/frames.js`: posição de cada quadro no atlas.
+`assets/fighters/movimentos.png` é a única imagem do jogo: um PNG transparente de 1344x756, com 4 linhas
+(Dilúvio nas duas primeiras, Cight nas duas últimas). `src/frames.js` guarda a posição de cada quadro;
+hoje são usadas a 2ª e a 4ª linha.
 
-O jogo só carrega o atlas; a sheet original é a fonte do script de recorte.
-Se trocar a sheet, rode `python3 tools/recortar_sprites.py` (requer numpy e opencv-python). Os recortes
-dependem da posição dos desenhos, então uma sheet com outro layout exige ajustar o script.
-Se o atlas não carregar, o jogo desenha um boneco por código.
+Ao substituir a imagem, mantenha o mesmo layout e rode `python3 tools/recortar_sprites.py` (requer numpy
+e opencv-python): o script remove o fundo branco, salva o PNG por cima e atualiza `src/frames.js`.
+Depois aumente o `?v=` em `index.html` e em `src/fighters.js`.
+
+Se a imagem ou o `frames.js` não carregar, o jogo desenha um boneco por código e avisa no console com `[sprites]`.
