@@ -4,6 +4,11 @@ Beat 'em up em linha reta, em HTML5 Canvas, sem dependências nem build.
 
 ## Como abrir
 
+**No navegador:** <https://caiov7003.github.io/rua-dos-amigos/> (depois de ativar o GitHub Pages em
+Settings → Pages → Deploy from a branch → `main`, pasta `/ (root)`).
+
+Para rodar na sua máquina:
+
 - **Mais simples:** dê dois cliques em `index.html`.
 - **Com servidor local** (recomendado): na pasta do projeto, rode `python3 -m http.server 8000` e abra <http://localhost:8000>.
 
