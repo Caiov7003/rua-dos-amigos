@@ -6,6 +6,8 @@
   RDA.FIGHTERS = [
     {
       id: 'diluvio', name: 'Dilúvio', image: 'amigo_1.png',
+      // área útil do PNG, x do meio dos pés (px da imagem) e para onde a foto olha
+      art: { x: 201, y: 0, w: 647, h: 1430, anchorX: 524, facing: 1 },
       color: '#2f7fd1', dark: '#0d1b2e', glow: '#7cc6ff',
       taunt: 'tlgd, boy, tu é doido',
       maxHp: 120, speed: 230,
@@ -18,6 +20,7 @@
     },
     {
       id: 'cight', name: 'Cight', image: 'amigo_2.png',
+      art: { x: 153, y: 22, w: 802, h: 1408, anchorX: 554, facing: -1 },
       color: '#35c95a', dark: '#0d2415', glow: '#b6ff6a',
       taunt: 'Ae dento',
       maxHp: 100, speed: 265,
@@ -30,38 +33,14 @@
     }
   ];
 
-  // Devolve false quando os 4 cantos são opacos (imagem com fundo).
-  // Em file:// o navegador bloqueia a leitura de pixels; nesse caso usa a imagem.
-  function looksCutOut(img) {
-    try {
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      const g = c.getContext('2d');
-      g.drawImage(img, 0, 0);
-      const corners = [[0, 0], [c.width - 1, 0], [0, c.height - 1], [c.width - 1, c.height - 1]];
-      return corners.some(([x, y]) => g.getImageData(x, y, 1, 1).data[3] < 16);
-    } catch (e) {
-      return true;
-    }
-  }
-
-  // Procura em assets/fighters/ e depois na raiz. O jogo não espera o carregamento.
+  // O jogo não espera o carregamento; se falhar, fica o boneco desenhado por código.
   RDA.loadSprites = function () {
     for (const def of RDA.FIGHTERS) {
       def.sprite = null;
-      const paths = ['assets/fighters/' + def.image, def.image];
-      const tryNext = (i) => {
-        if (i >= paths.length) return;
-        const img = new Image();
-        img.onload = () => {
-          if (img.naturalWidth && looksCutOut(img)) def.sprite = img;
-          else console.warn(paths[i] + ': imagem sem transparência, usando o desenho padrão.');
-        };
-        img.onerror = () => tryNext(i + 1);
-        img.src = paths[i];
-      };
-      tryNext(0);
+      const img = new Image();
+      img.onload = () => { def.sprite = img; };
+      img.onerror = () => console.warn('Não carregou: ' + img.src);
+      img.src = 'assets/fighters/' + def.image;
     }
   };
 
@@ -112,6 +91,36 @@
     circle(g, front[0], front[1], 11, look.glove);
   }
 
+  const SPRITE_HEIGHT = 156;
+
+  // Desenha a foto com os pés em (0, 0), já no sistema virado para a direita.
+  function drawSprite(g, def, pose, t, actor) {
+    const art = def.art;
+    const k = SPRITE_HEIGHT / art.h;
+    const push = pose === 'light' ? 14 : pose === 'heavy' ? 24 : pose === 'hurt' ? -12 : 0;
+    const bob = pose === 'walk' ? Math.abs(Math.sin(t * 12)) * 5 : 0;
+
+    g.save();
+    g.translate(push, -bob);
+    g.scale(art.facing, 1); // espelha fotos que olham para a esquerda
+    g.imageSmoothingQuality = 'high';
+    g.shadowColor = def.glow; // contorno para a roupa escura não sumir no cenário
+    g.shadowBlur = 10;
+    g.drawImage(def.sprite, art.x, art.y, art.w, art.h,
+      (art.x - art.anchorX) * k, -SPRITE_HEIGHT, art.w * k, SPRITE_HEIGHT);
+    g.restore();
+
+    // a foto não muda de pose, então golpe e defesa ganham um efeito
+    if (pose === 'light' || pose === 'heavy') circle(g, push + 48, -100, pose === 'heavy' ? 14 : 9, def.glow);
+    if (pose === 'guard') {
+      g.strokeStyle = actor.parry > 0 ? '#fff' : def.glow;
+      g.lineWidth = actor.parry > 0 ? 7 : 5;
+      g.beginPath();
+      g.arc(0, -90, 58, -0.9, 0.9);
+      g.stroke();
+    }
+  }
+
   // Sprite PNG se houver; senão, o boneco desenhado por código.
   RDA.drawBody = function (g, actor, x, y, t) {
     const def = actor.def;
@@ -120,12 +129,7 @@
     g.translate(x, y);
     g.scale(actor.facing, 1);
     if (def.sprite) {
-      const h = 150;
-      const w = Math.min(170, h * def.sprite.naturalWidth / def.sprite.naturalHeight);
-      const push = pose === 'light' ? 14 : pose === 'heavy' ? 24 : pose === 'hurt' ? -12 : 0;
-      const bob = pose === 'walk' ? Math.abs(Math.sin(t * 12)) * 5 : 0;
-      g.drawImage(def.sprite, -w / 2 + push, -h - bob, w, h);
-      if (pose === 'light' || pose === 'heavy') circle(g, push + 48, -90, pose === 'heavy' ? 14 : 9, def.glow);
+      drawSprite(g, def, pose, t, actor);
     } else {
       drawPuppet(g, {
         color: def.color, dark: def.dark,
