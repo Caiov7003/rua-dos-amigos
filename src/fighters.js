@@ -30,13 +30,22 @@
     }
   ];
 
-  // O jogo não espera o carregamento; se falhar, fica o boneco desenhado por código.
+  // O jogo não espera o carregamento. O boneco de reserva só entra se algo falhar.
+  const SHEET_URL = './assets/fighters/sprites.png?v=4';
   RDA.sheet = null;
+  RDA.sheetFailed = false;
+
+  function fail(reason) {
+    RDA.sheetFailed = true;
+    console.warn('[sprites] ' + reason + '. Usando o desenho geométrico de reserva.');
+  }
+
   RDA.loadSprites = function () {
+    if (!RDA.FRAMES) return fail('src/frames.js não carregou');
     const img = new Image();
     img.onload = () => { RDA.sheet = img; };
-    img.onerror = () => console.warn('Não carregou: ' + img.src);
-    img.src = 'assets/fighters/sprites.png';
+    img.onerror = () => fail('Não foi possível carregar ' + img.src);
+    img.src = SHEET_URL;
   };
 
   function limb(g, x1, y1, x2, y2, width, color) {
@@ -123,14 +132,16 @@
     g.save();
     g.translate(x, y);
     g.scale(actor.facing, 1);
-    if (RDA.sheet && RDA.FRAMES && RDA.FRAMES[def.id]) {
+    // inimigos não têm quadros na sheet: são sempre desenhados por código
+    const isFighter = RDA.FIGHTERS.includes(def);
+    if (isFighter && RDA.sheet) {
       drawSprite(g, def, pose, t, actor);
-    } else {
+    } else if (!isFighter || RDA.sheetFailed) {
       drawPuppet(g, {
         color: def.color, dark: def.dark,
         skin: def.skin || '#b98260', glove: def.glow || '#d9d9d9'
       }, pose, t);
-    }
+    } // ainda carregando: não desenha, para o boneco não piscar na tela
     g.restore();
   };
 })();

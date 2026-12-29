@@ -45,8 +45,7 @@ Os números ficam em `src/fighters.js`.
 - `assets/fighters/sprites.png`: quadros recortados com transparência, usados pelo jogo.
 - `src/frames.js`: posição de cada quadro no atlas.
 
+O jogo só carrega o atlas; a sheet original é a fonte do script de recorte.
 Se trocar a sheet, rode `python3 tools/recortar_sprites.py` (requer numpy e opencv-python). Os recortes
 dependem da posição dos desenhos, então uma sheet com outro layout exige ajustar o script.
 Se o atlas não carregar, o jogo desenha um boneco por código.
-
-`amigo_1.png` e `amigo_2.png` não são mais usados pelo jogo.
