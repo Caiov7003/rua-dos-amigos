@@ -41,8 +41,12 @@ Os números ficam em `src/fighters.js`.
 
 ## Imagens
 
-`assets/fighters/amigo_1.png` (Dilúvio) e `assets/fighters/amigo_2.png` (Cight), com fundo transparente.
-Se um arquivo não carregar, o jogo desenha um boneco por código.
+- `assets/fighters/movimentos.jpg`: sheet original com os dois lutadores (fundo, grade e rótulos).
+- `assets/fighters/sprites.png`: quadros recortados com transparência, usados pelo jogo.
+- `src/frames.js`: posição de cada quadro no atlas.
 
-Ao trocar uma imagem, ajuste o campo `art` do lutador em `src/fighters.js`: recorte útil, posição dos
-pés e direção para onde a foto olha.
+Se trocar a sheet, rode `python3 tools/recortar_sprites.py` (requer numpy e opencv-python). Os recortes
+dependem da posição dos desenhos, então uma sheet com outro layout exige ajustar o script.
+Se o atlas não carregar, o jogo desenha um boneco por código.
+
+`amigo_1.png` e `amigo_2.png` não são mais usados pelo jogo.

@@ -7,12 +7,13 @@
   <style>
     html, body { margin: 0; height: 100%; background: #07090d; }
     body { display: flex; align-items: center; justify-content: center; }
-    canvas { width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; display: block; }
+    canvas { width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; display: block; image-rendering: pixelated; }
   </style>
 </head>
 <body>
   <canvas id="game" width="960" height="540">Seu navegador não suporta canvas.</canvas>
   <!-- Scripts clássicos (sem módulos) para o jogo abrir direto do arquivo. -->
+  <script src="src/frames.js"></script>
   <script src="src/fighters.js"></script>
   <script src="src/combat.js"></script>
   <script src="src/main.js"></script>
