@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera assets/fighters/sprites.png e src/frames.js a partir de movimentos.jpg.
+"""Gera assets/fighters/movimentos.png (transparente) e src/frames.js a partir de movimentos.jpg.
 
 Uso (na raiz do projeto): python3 tools/recortar_sprites.py
 Requer numpy e opencv-python. Só precisa rodar de novo se a sheet mudar.
@@ -9,9 +9,9 @@ import numpy as np
 import cv2
 
 SHEET = 'assets/fighters/movimentos.jpg'
-# Faixas usadas (só os desenhos, sem títulos nem rótulos).
-ROWS = {'diluvio': (207, 343), 'cight': (585, 718)}
-X0, X1 = 26, 1318
+# Linhas usadas: a 2ª (Dilúvio) e a 4ª (Cight).
+ROWS = {'diluvio': (212, 352), 'cight': (592, 726)}
+X0, X1 = 0, 1344
 # Nomes dos desenhos, da esquerda para a direita. None = não usar.
 NAMES = {
     'diluvio': ['idle', 'walk1', 'walk2', 'light1', 'light2', 'heavy1', 'heavy2',
@@ -19,22 +19,31 @@ NAMES = {
     'cight': ['idle', 'walk1', 'walk2', 'light1', 'heavy1', 'heavy2', None,
               'guard1', 'guard2', 'special1', 'special2', 'special3', 'hurt1', 'hurt2'],
 }
-CUT = {'cight': [580]}  # os dois chutes giratórios se encostam na sheet
+# Os dois chutes giratórios se cruzam: linha de corte (x, y na sheet) entre eles.
+CUT = {'cight': [(563, 592), (563, 627), (585, 634), (611, 664), (611, 726)]}
 # Ajuste do ponto de apoio (px da sheet) quando só um pé está no chão.
 ANCHOR_SHIFT = {('cight', 'heavy1'): 14, ('cight', 'heavy2'): 16}
 
 
-def foreground(r):
-    """Máscara dos personagens: remove o fundo azul e a grade."""
-    cols = np.median(r[:14], axis=0)          # faixa vazia: linhas verticais da grade
-    rows = np.percentile(r, 40, axis=1)       # linhas horizontais da grade
-    bg = np.maximum(cols[None, :, :], rows[:, None, :])
-    like = (np.abs(r - bg).max(axis=2) < 13).astype(np.uint8)
-    n, lab, st, _ = cv2.connectedComponentsWithStats(like, connectivity=4)
+def cut_out(r):
+    """Remove o fundo branco. Devolve (BGRA, máscara)."""
+    low = r.min(axis=2)
+    white = (low > 232).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(white, connectivity=4)
     border = set(lab[0]) | set(lab[-1]) | set(lab[:, 0]) | set(lab[:, -1])
-    drop = [i for i in range(1, n) if i in border or st[i, cv2.CC_STAT_AREA] > 150]
-    mask = (~np.isin(lab, drop)).astype(np.uint8)
-    return cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    bg = np.isin(lab, [i for i in range(1, n) if i in border or st[i, cv2.CC_STAT_AREA] > 12])
+    # brilhos coloridos (aura, água) esmaecem para o branco: viram semitransparentes
+    soft = (low > 120) & (r.max(axis=2) - low > 25)
+    n, lab = cv2.connectedComponents((bg | soft).astype(np.uint8), connectivity=4)
+    glow = soft & np.isin(lab, np.unique(lab[bg]))
+    # franja clara do JPEG em volta do contorno
+    near = cv2.dilate(bg.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    alpha = np.where(bg | (near & (low > 185) & ~glow), 0.0, 1.0)
+    alpha[glow] = np.clip((255 - low[glow]) / 135.0, 0, 1)
+    color = r.copy()
+    a = np.maximum(alpha[glow], 0.05)[:, None]
+    color[glow] = np.clip((r[glow] - 255 * (1 - a)) / a, 0, 255)  # tira o branco misturado
+    return np.dstack([color, alpha * 255]).astype(np.uint8), (alpha > 0.15).astype(np.uint8)
 
 
 def main():
@@ -42,9 +51,9 @@ def main():
     frames, crops = {}, []
     for who, (y0, y1) in ROWS.items():
         r = sheet[y0:y1, X0:X1]
-        mask = foreground(r.astype(float))
-        for x in CUT.get(who, []):
-            mask[:, x - X0 - 1:x - X0 + 1] = 0
+        bgra, mask = cut_out(r.astype(float))
+        if who in CUT:
+            cv2.polylines(mask, [np.array(CUT[who]) - [X0, y0]], False, 0, 2)
         n, lab, st, cen = cv2.connectedComponentsWithStats(mask, connectivity=8)
         main_ids = sorted((i for i in range(1, n) if st[i, 4] > 2000), key=lambda i: st[i, 0])
         assert len(main_ids) == len(NAMES[who]), (who, len(main_ids))
@@ -62,8 +71,9 @@ def main():
             by, bx = np.nonzero(lab[top:bottom, left:right] == m)
             feet = bx[by >= by.max() - 12]
             anchor = int((feet.min() + feet.max()) / 2) + ANCHOR_SHIFT.get((who, name), 0)
-            rgba = np.dstack([r[top:bottom, left:right], sel[top:bottom, left:right] * 255])
-            crops.append((who, name, rgba.astype(np.uint8), anchor))
+            rgba = bgra[top:bottom, left:right].copy()
+            rgba[:, :, 3] *= sel[top:bottom, left:right]
+            crops.append((who, name, rgba, anchor))
 
     width = 1024
     x = y = row_h = 0
@@ -79,7 +89,7 @@ def main():
         h, w = img.shape[:2]
         atlas[y:y + h, x:x + w] = img
         frames[who][name] = [x, y, w, h, anchor]
-    cv2.imwrite('assets/fighters/sprites.png', atlas)
+    cv2.imwrite('assets/fighters/movimentos.png', atlas)
     with open('src/frames.js', 'w') as f:
         f.write('// Gerado por tools/recortar_sprites.py. Cada quadro: [x, y, largura, altura, x dos pés].\n')
         f.write('(window.RDA = window.RDA || {}).FRAMES = ' + json.dumps(frames, default=int) + ';\n')
