@@ -41,8 +41,8 @@ Os números ficam em `src/fighters.js`.
 
 ## Imagens
 
-- `assets/fighters/movimentos.jpg`: sheet original com os dois lutadores (fundo, grade e rótulos).
-- `assets/fighters/sprites.png`: quadros recortados com transparência, usados pelo jogo.
+- `assets/fighters/movimentos.jpg`: sheet original com os dois lutadores (fundo branco, sem grade nem rótulos).
+- `assets/fighters/movimentos.png`: quadros recortados com transparência; é o arquivo que o jogo carrega.
 - `src/frames.js`: posição de cada quadro no atlas.
 
 O jogo só carrega o atlas; a sheet original é a fonte do script de recorte.
